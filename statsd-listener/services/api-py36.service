@@ -1,0 +1,16 @@
+[Unit]
+Description=CIU API Gunicorn on Python 3.6
+After=network.target
+
+[Service]
+User=apiuser
+Group=apiuser
+WorkingDirectory=/home/apiuser/api-app-py36
+Environment="LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/lib/oracle/11.2/client64/lib"
+Environment="PATH=$PATH:/home/apiuser/api-app-py36/env/bin"
+Environment="STATSD_ENDPOINT=127.0.0.1:9125"
+
+ExecStart=/home/apiuser/api-app-py36/env/bin/gunicorn --workers 16 --bind 0.0.0.0:8002 --timeout 300 --access-logfile /var/log/api/apiapp-py36-access.log --error-logfile /var/log/api/apiapp-py36-error.log --config /home/apiuser/api-app-py36/gunicorn_conf.py apiapp:app
+
+[Install]
+WantedBy=multi-user.target

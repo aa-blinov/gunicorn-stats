@@ -1,0 +1,49 @@
+[Unit]
+Description=StatsD Listener with Web UI and SQLite Storage
+Documentation=https://github.com/your-repo/gunicorn-stats
+After=network.target
+Before=api-py36.service
+
+[Service]
+Type=simple
+User=apiuser
+Group=apiuser
+WorkingDirectory=/home/apiuser/gunicorn-stats/statsd-listener
+
+Environment="PYTHONPATH=/home/apiuser/gunicorn-stats"
+Environment="PYTHONUNBUFFERED=1"
+
+Environment="STATSD_LISTENER_UDP_HOST=0.0.0.0"
+Environment="STATSD_LISTENER_UDP_PORT=9125"
+Environment="STATSD_LISTENER_HTTP_HOST=0.0.0.0"
+Environment="STATSD_LISTENER_HTTP_PORT=5051"
+Environment="STATSD_LISTENER_DB_PATH=/var/log/api/statsd-metrics.sqlite3"
+Environment="STATSD_LISTENER_BATCH_SIZE=200"
+Environment="STATSD_LISTENER_COMMIT_INTERVAL=10.0"
+Environment="STATSD_LISTENER_MIN_BUSY_WORKERS=0"
+Environment="STATSD_LISTENER_LOG_LEVEL=INFO"
+
+ExecStart=/home/apiuser/gunicorn-stats/.venv/bin/python listener.py
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Restart policy
+Restart=always
+RestartSec=5
+
+# Logging
+StandardOutput=append:/var/log/api/statsd-listener.log
+StandardError=append:/var/log/api/statsd-listener-error.log
+SyslogIdentifier=statsd-listener
+
+# Security settings
+NoNewPrivileges=true
+ProtectHome=false
+ProtectSystem=strict
+ReadWritePaths=/var/log/api
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
