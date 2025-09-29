@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import argparse
 import logging
 import os
@@ -12,7 +10,7 @@ import time
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from flask import Flask, jsonify, render_template_string, request
 from werkzeug.serving import make_server
@@ -66,13 +64,13 @@ class StatsDListener:
         self._min_busy_workers = max(0, min_busy_workers)
 
         self._stop = threading.Event()
-        self._queue: "queue.Queue[MetricRecord]" = queue.Queue()
+        self._queue = queue.Queue()  # type: queue.Queue[MetricRecord]
         self._writer_thread = threading.Thread(target=self._writer_loop, daemon=True)
-        self._gauges: dict[str, float] = {}
+        self._gauges = {}  # type: Dict[str, float]
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._sock.settimeout(1.0)
         self._latest_lock = threading.Lock()
-        self._latest: dict[str, MetricRecord] = {}
+        self._latest = {}  # type: Dict[str, MetricRecord]
         self._http_server = None
         self._http_thread: Optional[threading.Thread] = None
         self._current_busy_workers: float = 0.0
@@ -116,7 +114,7 @@ class StatsDListener:
 
     def _prepare_database(self) -> None:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(self.db_path)
+        conn = sqlite3.connect(str(self.db_path))
         try:
             conn.execute(
                 """
@@ -149,9 +147,9 @@ class StatsDListener:
             conn.close()
 
     def _writer_loop(self) -> None:
-        conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         cursor = conn.cursor()
-        pending: list[MetricRecord] = []
+        pending = []  # type: List[MetricRecord]
         last_commit = time.monotonic()
 
         try:
@@ -200,7 +198,7 @@ class StatsDListener:
         with self._latest_lock:
             self._latest[record.name] = record
 
-    def snapshot_latest(self) -> list[MetricRecord]:
+    def snapshot_latest(self) -> List[MetricRecord]:
         with self._latest_lock:
             return [replace(rec) for rec in self._latest.values()]
 
@@ -355,7 +353,7 @@ class StatsDListener:
         )
 
     @staticmethod
-    def _split_once(value: str, delimiter: str) -> tuple[str, str]:
+    def _split_once(value: str, delimiter: str) -> Tuple[str, str]:
         parts = value.split(delimiter, 1)
         if len(parts) == 2:
             return parts[0], parts[1]

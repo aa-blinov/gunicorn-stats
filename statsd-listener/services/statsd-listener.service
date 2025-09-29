@@ -8,7 +8,7 @@ Before=api-py36.service
 Type=simple
 User=apiuser
 Group=apiuser
-WorkingDirectory=/home/apiuser/gunicorn-stats/statsd-listener
+WorkingDirectory=/home/apiuser/gunicorn-stats
 
 Environment="PYTHONPATH=/home/apiuser/gunicorn-stats"
 Environment="PYTHONUNBUFFERED=1"
@@ -20,10 +20,10 @@ Environment="STATSD_LISTENER_HTTP_PORT=5051"
 Environment="STATSD_LISTENER_DB_PATH=/var/log/api/statsd-metrics.sqlite3"
 Environment="STATSD_LISTENER_BATCH_SIZE=200"
 Environment="STATSD_LISTENER_COMMIT_INTERVAL=10.0"
-Environment="STATSD_LISTENER_MIN_BUSY_WORKERS=0"
+Environment="STATSD_LISTENER_MIN_BUSY_WORKERS=15"
 Environment="STATSD_LISTENER_LOG_LEVEL=INFO"
 
-ExecStart=/home/apiuser/gunicorn-stats/.venv/bin/python listener.py
+ExecStart=/home/apiuser/gunicorn-stats/.venv/bin/python statsd-listener/listener.py
 ExecReload=/bin/kill -HUP $MAINPID
 KillMode=mixed
 KillSignal=SIGTERM

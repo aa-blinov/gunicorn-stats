@@ -1,6 +1,8 @@
 # Gunicorn worker availability demo
 
-Демонстрационный проект, показывающий, как отслеживать в реальном времени количество занятых/свободных воркеров и потоков Gunicorn с помощью пользовательских хуков и StatsD. В примере используется Flask 2, Gunicorn с `gthread`-воркерами и отдельный StatsD-listener, сохраняющий метрики в SQLite и отдающий их через веб-интерфейс. Репозиторий подходит для локального эксперимента и инспекции метрик, чтобы понимать, перегружен ли пул воркеров во время зависаний.
+Демонстрационный проект, показывающий, как отслеживать в реальном времени количество занятых/свободных воркеров и потоков Gunicorn с помощью пользовательских хуков и StatsD. В примере используется Flask 2.0, Gunicorn с `gthread`-воркерами и отдельный StatsD-listener, сохраняющий метрики в SQLite и отдающий их через веб-интерфейс с настраиваемой частотой обновления.
+
+**Совместимость: Python 3.6+** - оптимизирован для production окружений на CentOS/RHEL с Python 3.6.
 
 ## Что внутри
 
@@ -16,28 +18,34 @@
 
 ## Предпосылки
 
-- Python 3.10+
+- Python 3.6+ (рекомендуется Python 3.6 для совместимости с production окружениями)
 - Gunicorn официально поддерживает только Unix-платформы. На «голом» Windows запуск завершится ошибкой `ModuleNotFoundError: fcntl`. При необходимости используйте Docker или самостоятельно настройте WSL.
 
 ## Пошаговый запуск (macOS / Linux)
 
-Ниже — проверенный сценарий, при котором каждый компонент стартует в отдельном терминале. Используем виртуальное окружение Python 3.10 и инструмент [uv](https://github.com/astral-sh/uv) для быстрой установки. Если uv не установлен, в конце шага приведён классический эквивалент.
+Ниже — проверенный сценарий для Python 3.6, при котором каждый компонент стартует в отдельном терминале. Используем инструмент [uv](https://github.com/astral-sh/uv) для быстрой установки Python 3.6.
 
 ### 1. Подготовьте виртуальное окружение
 
+**Вариант A: Автоматическая установка (рекомендуется)**
 ```bash
-uv venv --python 3.10 .venv
+./setup-python36.sh
+```
+
+**Вариант B: Ручная установка через uv**
+```bash
+uv venv --python 3.6 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 uv pip install --python .venv/bin/python -r statsd-listener/requirements.txt
 ```
 
-> Альтернатива без uv:
-> ```bash
-> python3 -m venv .venv
-> source .venv/bin/activate
-> pip install -r requirements.txt
-> pip install -r statsd-listener/requirements.txt
-> ```
+**Вариант C: Классическая установка**
+```bash
+python3.6 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+pip install -r statsd-listener/requirements.txt
+```
 
 Скрипт `./scripts/run_gunicorn_unix.sh` при первом запуске тоже создаст `.venv` и поставит зависимости, но предварительная установка ускоряет многократные перезапуски.
 
