@@ -1,23 +1,18 @@
-<!-- house-style: template — fill this file in, then delete this line -->
-
 # Documentation
-
-<!--
-  The index of the documents in this folder. A folder of documents with no
-  entry point is a folder nobody opens.
-
-  Replace the entries below with the real ones. The house style's checker
-  wants an index that links to at least one other document here.
--->
 
 | Document | What it covers |
 | --- | --- |
-| [architecture.md](architecture.md) | How gunicorn-stats is put together, and why. |
+| [architecture.md](architecture.md) | How the demo is put together: the Gunicorn hooks, the UDP listener, the SQLite writer and the page. |
+| [screenshots/README.md](screenshots/README.md) | The image folder. It is empty, because the interface is a URL and not a picture. |
 | [../README.md](../README.md) | The front door: what it does and how to run it. |
+| [../AGENTS.md](../AGENTS.md) | The commands, the layout and the traps that cost a rebuild to learn. |
+| [../PRODUCT.md](../PRODUCT.md) | The product truth: the audience, the purpose and the evidence. |
+| [../DESIGN.md](../DESIGN.md) | The visual record of the one page the project serves. |
 
 ## Reading order
 
 New here: [../README.md](../README.md), then [architecture.md](architecture.md).
 
 Changing the code: [architecture.md](architecture.md), then
-[../AGENTS.md](../AGENTS.md) for the traps.
+[../AGENTS.md](../AGENTS.md) for the traps, and [../PRODUCT.md](../PRODUCT.md)
+for the behaviour the change would alter.
