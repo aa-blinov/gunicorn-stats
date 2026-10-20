@@ -72,7 +72,7 @@ sudo systemctl status api-py36-with-statsd.service
 sudo journalctl -u statsd-listener.service -f
 sudo tail -f /var/log/api/statsd-listener.log
 
-# Логи API приложения  
+# Логи API приложения
 sudo journalctl -u api-py36-with-statsd.service -f
 sudo tail -f /var/log/api/apiapp-py36-error.log
 ```

@@ -389,13 +389,13 @@ REALTIME_TEMPLATE = """<!DOCTYPE html>
 </head>
 <body>
   <h1>StatsD live metrics</h1>
-  
+
   <div class=\"controls\">
     <h3>Частота обновления</h3>
     <form method=\"get\" class=\"refresh-form\">
       {% for interval in [1, 2, 3, 5, 7, 10] %}
       <div class=\"refresh-option\">
-        <input type=\"radio\" id=\"refresh{{ interval }}\" name=\"refresh\" value=\"{{ interval }}\" 
+        <input type=\"radio\" id=\"refresh{{ interval }}\" name=\"refresh\" value=\"{{ interval }}\"
                {% if interval == refresh_interval %}checked{% endif %}>
         <label for=\"refresh{{ interval }}\">{{ interval }}с</label>
       </div>
@@ -448,7 +448,7 @@ def create_app(listener: "StatsDListener") -> Flask:
                 refresh_int = 5
         except ValueError:
             refresh_int = 5
-        
+
         metrics = sorted(listener.snapshot_latest(), key=lambda rec: rec.name.lower())
         return render_template_string(
             REALTIME_TEMPLATE,
