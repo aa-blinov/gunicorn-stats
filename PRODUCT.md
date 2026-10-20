@@ -64,10 +64,10 @@ one anyway: SQLite and a table in the browser, so that the demo needs nothing
 but Python.
 
 The third difference is in the shape of the counter. `workers.busy` is a
-delta that the
-receiver accumulates, which is what lets four workers add up into one number
-over UDP. The price is that the accumulator lives in the receiver's memory
-and that a worker lost with a request in flight leaves the count high.
+delta that the receiver accumulates, which is what lets four workers add up
+into one number over UDP. The price is that the accumulator lives in the
+receiver's memory and that a worker lost with a request in flight leaves the
+count high.
 
 ## Operating Context
 
@@ -112,8 +112,8 @@ Deliberately not true, and worth knowing before a change:
 - The web server is single-threaded.
 - The receiver keeps the running value of every gauge in memory, and a
   restart loses it.
-- Python 3.6 is claimed in the old README and in `setup-python36.sh`, and
-  the code does not run there.
+- Python 3.6 is claimed in `setup-python36.sh` and in the README that shipped
+  with the repository, and the code does not run there.
 - The units hold the paths and the account of one deployment, and the
   `Documentation=` URL in the listener's unit is a placeholder.
 
@@ -136,8 +136,9 @@ labels on the page are Russian and stay that way.
 - `statsd-listener/listener.py` holds the parsing rules, the table schema,
   the configuration precedence and the command line.
 - `monitoring/load_generator.py` holds the routes and the parameters.
-- `README.md`, the Russian original, describes the flow, the systemd
-  deployment and the SQL queries against the database.
+- The README that shipped with the repository, in Russian, described the
+  flow, the systemd deployment and the SQL queries against the database. The
+  English README in the tree replaces it.
 - The demo was run for this document on 2026-10-20, with Python 3.9.6 and
   the pinned versions: 20 metric names in the listener once the first
   request had been served, `workers.busy` reaching 4 of 4 workers under load,
@@ -146,7 +147,9 @@ labels on the page are Russian and stay that way.
 Absent, and not to be invented: no download counts, no usage numbers, no
 testimonials, no comparison with other monitoring tools, and no record of
 where the demo is meant to run. The repository carried no licence file and no
-screenshot before this documentation pass.
+screenshot until this documentation pass, and the MIT text now in the tree
+comes from the house template rather than from a decision recorded in the
+repository.
 
 ## Product Principles
 

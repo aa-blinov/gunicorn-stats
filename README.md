@@ -69,9 +69,9 @@ config. The listener still has to run in its own terminal.
 
 ```
 load_generator.py --requests--> Flask app --> Gunicorn hooks --StatsD over UDP--> listener.py
-                                                                                     |    |
-                                                                                     |    +--> HTML table, /api/latest
-                                                                                     +------> SQLite, metrics.sqlite3
+                                                                                  |    |
+                                                                                  |    +--> HTML table, /api/latest
+                                                                                  +------> SQLite, metrics.sqlite3
 ```
 
 `gunicorn_conf.py` holds the Gunicorn settings and the hooks. `on_starting`
@@ -108,10 +108,10 @@ The busy count is a delta: `workers.busy:+1|g` when a worker becomes busy and
 of every gauge it has seen, so the number on the page grows and shrinks with
 the deltas that arrive.
 
-The listener runs two threads. The first reads the UDP socket and parses the
-packets; the second writes the rows to SQLite in batches of 50 or every 2
-seconds, whichever comes first. The page reads the in-memory snapshot, so it
-never waits for the database.
+The listener runs three threads. The main one reads the UDP socket and parses
+the packets; a second one writes the rows to SQLite in batches of 50 or every
+2 seconds, whichever comes first; the third serves the web page. The page
+reads the in-memory snapshot, so it never waits for the database.
 
 The SQLite table is `metrics(id, name, metric_type, value, value_text,
 raw_value, sample_rate, tags, recorded_at)`, with an index on `(name,
