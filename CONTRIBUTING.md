@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for looking at repo.
+Thanks for looking at gunicorn-stats.
 
 ## Before you open a pull request
 
