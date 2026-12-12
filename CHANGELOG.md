@@ -15,6 +15,12 @@ All notable changes to gunicorn-stats. Versions are ordered newest first.
 
 ### Added
 
+- Nothing yet.
+
+## [0.1.0] — 2026-12-12
+
+### Added
+
 - A `unittest` suite (`tests/`) for the routes, the StatsD packet parsing,
   the Gunicorn hooks and the load generator, and a CI workflow that installs
   the pinned dependencies and runs it on every minor release from Python
