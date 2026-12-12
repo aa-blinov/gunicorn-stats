@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>gunicorn-stats — How many Gunicorn workers are busy right now?</title>
+  <meta name="description" content="Watch Gunicorn workers.busy and workers.idle live: StatsD counters from Gunicorn hooks, a UDP listener with SQLite history and a browser readout." />
+  <style>
+    :root { color-scheme: light dark; }
+    ::selection { background-color: #d0d0d0; color: #000; }
+    :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      margin: 0 auto; max-width: 68rem; padding: 1.5rem;
+      line-height: 1.55;
+    }
+    h1 { font-size: 2.4rem; line-height: 1.15; margin: 0.4rem 0 0.8rem; }
+    h2 { font-size: 1.5rem; margin: 2.6rem 0 0.8rem; }
+    h3 { font-size: 1.05rem; margin: 0 0 0.4rem; }
+    p { margin: 0.6rem 0; }
+    a { color: inherit; text-underline-offset: 0.2em; }
+    code { font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.92em; }
+    .wordmark { font-family: "SFMono-Regular", Consolas, monospace; font-weight: 700; }
+    nav.top {
+      display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: baseline;
+      padding-bottom: 1rem; border-bottom: 1px solid #d0d0d0;
+    }
+    .spacer { flex: 1; }
+    .lede { font-size: 1.2rem; max-width: 38rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.4rem 0 2rem; }
+    .btn {
+      display: inline-block; padding: 0.55rem 1.1rem; border-radius: 0.5rem;
+      border: 1px solid #888; text-decoration: none; font-weight: 600;
+    }
+    .btn.primary { background-color: #111; color: #fff; border-color: #111; }
+    .panel {
+      background-color: rgba(0, 0, 0, 0.05); border-radius: 0.5rem;
+      padding: 1rem 1.2rem; margin: 1rem 0;
+    }
+    .readout-hint { font-size: 0.9rem; opacity: 0.75; margin-top: 0.4rem; }
+    caption.readout-hint { caption-side: bottom; text-align: left; margin-top: 0.5rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+    .card { border: 1px solid #d0d0d0; border-radius: 0.5rem; padding: 1rem 1.2rem; }
+    .card p { margin: 0.3rem 0 0; }
+    .table-wrap { overflow-x: auto; margin-top: 0.8rem; }
+    .table-wrap table { min-width: 36rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #d0d0d0; padding: 0.45rem 0.65rem; text-align: left; font-size: 0.95rem; }
+    tbody tr:nth-child(odd) { background-color: rgba(0, 0, 0, 0.05); }
+    td:nth-child(3) { font-variant-numeric: tabular-nums; }
+    pre {
+      font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.9rem;
+      background-color: rgba(0, 0, 0, 0.05); border-radius: 0.5rem;
+      padding: 1rem 1.2rem; overflow-x: auto; line-height: 1.5;
+    }
+    .flow { font-size: 0.88rem; }
+    footer {
+      margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #d0d0d0;
+      font-size: 0.92rem; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem;
+    }
+    @media (prefers-color-scheme: dark) {
+      th, td, .card, nav.top, footer { border-color: #555; }
+      .panel, pre { background-color: rgba(255, 255, 255, 0.05); }
+      tbody tr:nth-child(odd) { background-color: rgba(255, 255, 255, 0.05); }
+      .btn.primary { background-color: #eee; color: #111; border-color: #eee; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="top" aria-label="Project">
+    <span class="wordmark">gunicorn-stats</span>
+    <span class="spacer"></span>
+    <a href="#quick-start">Quick start</a>
+    <a href="#metrics">Metrics</a>
+    <a href="https://github.com/aa-blinov/gunicorn-stats">GitHub</a>
+  </nav>
+
+  <h1>How many Gunicorn workers are busy right now?</h1>
+  <p class="lede">
+    gunicorn-stats counts busy and idle Gunicorn workers and threads from the
+    server&rsquo;s own request hooks, ships the numbers over StatsD/UDP, and shows
+    them live in your browser and as history in SQLite &mdash; so you can see
+    saturation while the traffic is running, not after it.
+  </p>
+  <div class="actions">
+    <a class="btn primary" href="#quick-start">Try the demo</a>
+    <a class="btn" href="https://github.com/aa-blinov/gunicorn-stats">GitHub repository</a>
+  </div>
+
+  <div class="panel" aria-label="Example readout">
+    <h3>Live readout (example)</h3>
+    <div class="table-wrap" tabindex="0">
+      <table>
+        <caption class="readout-hint">Example snapshot under load: 3 of 4 workers busy.</caption>
+        <thead>
+          <tr><th>Metric</th><th>Type</th><th>Value</th><th>Raw</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>gunicorn_demo.workers.busy</td><td>g</td><td>3</td><td><code>gunicorn_demo.workers.busy:+1|g</code></td></tr>
+          <tr><td>gunicorn_demo.workers.idle</td><td>g</td><td>1</td><td><code>gunicorn_demo.workers.idle:-1|g</code></td></tr>
+          <tr><td>gunicorn_demo.workers.total</td><td>g</td><td>4</td><td><code>gunicorn_demo.workers.total:4|g</code></td></tr>
+          <tr><td>gunicorn_demo.worker.1471.busy_threads</td><td>g</td><td>1</td><td><code>worker.1471.busy_threads:1|g</code></td></tr>
+          <tr><td>gunicorn_demo.gunicorn.requests</td><td>c</td><td>1</td><td><code>gunicorn.requests:1|c</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="readout-hint">The real page refreshes on an interval you choose (1&ndash;10s) and shows the raw StatsD packet next to every parsed value.</p>
+  </div>
+
+  <h2>What it does</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Counts busy workers</h3>
+      <p><code>pre_request</code> and <code>post_request</code> hooks raise and return <code>workers.busy</code> as workers take and finish their first in-flight request.</p>
+    </div>
+    <div class="card">
+      <h3>Threads per worker</h3>
+      <p>Every worker publishes its own busy and idle thread counts, so a four-worker fleet is four pairs of numbers.</p>
+    </div>
+    <div class="card">
+      <h3>History in SQLite</h3>
+      <p>Every packet becomes a row with parsed value, raw packet and timestamp. Optionally keep only the busy periods with <code>--min-busy-workers</code>.</p>
+    </div>
+    <div class="card">
+      <h3>Zero code in your app</h3>
+      <p>The instrumentation lives in <code>gunicorn_conf.py</code>. Copy that one file into an application that says nothing about metrics and it still reports saturation.</p>
+    </div>
+  </div>
+
+  <h2>How it works</h2>
+  <pre class="flow">load_generator.py --requests--&gt; Flask app --&gt; Gunicorn hooks --StatsD/UDP--&gt; listener.py
+                                                                                  |    |
+                                                                                  |    +--&gt; HTML table, /api/latest
+                                                                                  +-----&gt; SQLite</pre>
+  <p>
+    The busy count is a delta (<code>workers.busy:+1|g</code> when a worker becomes
+    busy), which is what lets four workers add up into one number over UDP. The
+    listener accumulates it, seeds it from its own SQLite history after a
+    restart, and serves the same snapshot as a table in the browser and as
+    JSON at <code>/api/latest</code>.
+  </p>
+
+  <h2 id="quick-start">Quick start</h2>
+  <p>Python 3.10 or newer, on macOS or Linux. Three processes, one per terminal:</p>
+  <pre>python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# terminal 1 — receiver, page and SQLite
+.venv/bin/python statsd-listener/listener.py --db-path metrics.sqlite3
+
+# terminal 2 — the app under Gunicorn
+.venv/bin/gunicorn --config gunicorn_conf.py wsgi:application
+
+# terminal 3 — traffic that moves the counters
+.venv/bin/python monitoring/load_generator.py --threads 8 --iterations 40</pre>
+  <p>
+    Then open <code>http://127.0.0.1:5051</code> and watch
+    <code>workers.busy</code> climb while the load runs.
+  </p>
+
+  <h2 id="metrics">Metrics</h2>
+  <div class="table-wrap" tabindex="0">
+    <table>
+      <thead>
+        <tr><th>Metric</th><th>Type</th><th>What it counts</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>workers.busy</code> / <code>workers.idle</code></td><td>gauge, delta</td><td>Workers with and without a request in flight.</td></tr>
+        <tr><td><code>workers.total</code>, <code>workers.configured</code></td><td>gauge</td><td>Workers the master was started with.</td></tr>
+        <tr><td><code>worker.&lt;pid&gt;.busy_threads</code></td><td>gauge</td><td>Busy threads inside one worker.</td></tr>
+        <tr><td><code>worker.&lt;pid&gt;.idle_threads</code></td><td>gauge</td><td>Free threads inside one worker.</td></tr>
+        <tr><td><code>threads.per_worker</code></td><td>gauge</td><td>Configured threads per worker.</td></tr>
+        <tr><td><code>gunicorn.requests</code>, <code>gunicorn.request.duration</code></td><td>counter, timer</td><td>Gunicorn&rsquo;s own metrics, sharing the same prefix.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    <span>gunicorn-stats &mdash; MIT licensed</span>
+    <span class="spacer"></span>
+    <a href="https://github.com/aa-blinov/gunicorn-stats">GitHub</a>
+    <a href="https://github.com/aa-blinov/gunicorn-stats/blob/master/README.md">README</a>
+    <a href="https://github.com/aa-blinov/gunicorn-stats/blob/master/docs/architecture.md">Architecture</a>
+  </footer>
+
+</body>
+</html>
