@@ -46,7 +46,9 @@ All notable changes to gunicorn-stats. Versions are ordered newest first.
   which runs this repository's own application; the previous
   `api-py36.service` pointed at an application that is not in this tree.
 - The live page is now entirely in English: labels, the refresh control
-  and the empty state. They were Russian until 2026-12-12.
+  and the empty state. They were Russian until 2026-12-12. The listener's
+  CLI help and log lines, the launcher script output and the `.env.example`
+  comments followed to English as well; code comments remain Russian.
 
 ### Fixed
 

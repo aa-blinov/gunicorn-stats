@@ -262,7 +262,7 @@ class StatsDListener:
         self._http_server = make_server(host, port, app, threaded=True)
         self._http_thread = threading.Thread(target=self._http_server.serve_forever, daemon=True)
         self._http_thread.start()
-        logger.info("HTTP endpoint доступен на http://%s:%s", host, port)
+        logger.info("HTTP endpoint available at http://%s:%s", host, port)
 
     def _stop_http_server(self) -> None:
         if self._http_server is None:
@@ -579,7 +579,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     env_parser = argparse.ArgumentParser(add_help=False)
     env_parser.add_argument(
         "--env-file",
-        help="Путь до .env-файла; значения из него имеют приоритет над системными переменными",
+        help="Path to a .env file; its values take precedence over environment variables",
     )
     env_args, remaining = env_parser.parse_known_args(argv)
 
@@ -591,63 +591,63 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         parents=[env_parser],
     )
     # По умолчанию только localhost: сокет без аутентификации не стоит выставлять в сеть без явного решения.
-    parser.add_argument("--host", default=_env_str("UDP_HOST", "127.0.0.1"), help="Адрес для прослушивания UDP")
+    parser.add_argument("--host", default=_env_str("UDP_HOST", "127.0.0.1"), help="Address to listen on for UDP")
     parser.add_argument(
         "--port",
         type=int,
         default=_env_int("UDP_PORT", 9125),
-        help="UDP-порт StatsD (по умолчанию 9125)",
+        help="StatsD UDP port (default 9125)",
     )
     parser.add_argument(
         "--db-path",
         default=_env_str("DB_PATH", "./metrics.sqlite3"),
-        help="Путь к файлу SQLite (по умолчанию ./metrics.sqlite3)",
+        help="Path to the SQLite file (default ./metrics.sqlite3)",
     )
     parser.add_argument(
         "--batch-size",
         type=int,
         default=_env_int("BATCH_SIZE", 50),
-        help="Размер партии вставки (по умолчанию 50)",
+        help="Insert batch size (default 50)",
     )
     parser.add_argument(
         "--commit-interval",
         type=float,
         default=_env_float("COMMIT_INTERVAL", 2.0),
-        help="Максимальный интервал между коммитами в секундах (по умолчанию 2.0)",
+        help="Maximum interval between commits in seconds (default 2.0)",
     )
     parser.add_argument(
         "--udp-buffer",
         type=int,
         default=_env_int("UDP_BUFFER", 8192),
-        help="Размер UDP-буфера для recvfrom (по умолчанию 8192)",
+        help="UDP recvfrom buffer size (default 8192)",
     )
     parser.add_argument(
         "--min-busy-workers",
         type=int,
         default=_env_int("MIN_BUSY_WORKERS", 0),
-        help="Минимальное число занятых воркеров для записи метрик в БД (0 — отключить фильтр)",
+        help="Minimum busy workers before metrics are written to the DB (0 disables the filter)",
     )
     parser.add_argument(
         "--http-host",
         default=_env_str("HTTP_HOST", "127.0.0.1"),
-        help="Хост для веб-страницы реального времени (по умолчанию 127.0.0.1)",
+        help="Host for the real-time web page (default 127.0.0.1)",
     )
     parser.add_argument(
         "--http-port",
         type=int,
         default=_env_int("HTTP_PORT", 5051),
-        help="Порт веб-страницы реального времени (по умолчанию 5051)",
+        help="Port for the real-time web page (default 5051)",
     )
     parser.add_argument(
         "--disable-http",
         action="store_true",
         default=_env_bool("DISABLE_HTTP", False),
-        help="Отключить встроенную веб-страницу",
+        help="Disable the built-in web page",
     )
     parser.add_argument(
         "--log-level",
         default=_env_str("LOG_LEVEL", "INFO"),
-        help="Уровень логирования (по умолчанию INFO)",
+        help="Logging level (default INFO)",
     )
 
     return parser.parse_args(remaining)
@@ -704,7 +704,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             listener.start_http_server(args.http_host, args.http_port)
         except OSError as exc:
             logger.error(
-                "Не удалось запустить HTTP-сервер на %s:%s: %s",
+                "Failed to start HTTP server on %s:%s: %s",
                 args.http_host,
                 args.http_port,
                 exc,
