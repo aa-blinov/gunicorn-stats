@@ -22,7 +22,7 @@
 
 ## Подключение к Gunicorn
 
-1. Запустите StatsD listener (см. «Быстрый старт»). По умолчанию он слушает `0.0.0.0:9125`.
+1. Запустите StatsD listener (см. «Быстрый старт»). По умолчанию он слушает только `127.0.0.1:9125`: сокет без аутентификации не стоит открывать в сеть без явного `--host 0.0.0.0`.
 2. Укажите Gunicorn адрес StatsD-приёмника через переменную окружения `STATSD_ENDPOINT`:
 
    ```bash
@@ -40,7 +40,7 @@
 
 | Переменная/флаг | Назначение | Значение по умолчанию |
 |-----------------|------------|------------------------|
-| `STATSD_LISTENER_UDP_HOST` / `--host` | Адрес для прослушивания UDP | `0.0.0.0` |
+| `STATSD_LISTENER_UDP_HOST` / `--host` | Адрес для прослушивания UDP | `127.0.0.1` |
 | `STATSD_LISTENER_UDP_PORT` / `--port` | Порт StatsD | `9125` |
 | `STATSD_LISTENER_DB_PATH` / `--db-path` | Путь к SQLite | `./metrics.sqlite3` |
 | `STATSD_LISTENER_BATCH_SIZE` / `--batch-size` | Размер пакета записи | `50` |
@@ -48,6 +48,7 @@
 | `STATSD_LISTENER_UDP_BUFFER` / `--udp-buffer` | Размер буфера `recvfrom` | `8192` |
 | `STATSD_LISTENER_HTTP_HOST` / `--http-host` | HTTP-хост веб-страницы | `127.0.0.1` |
 | `STATSD_LISTENER_HTTP_PORT` / `--http-port` | HTTP-порт веб-страницы | `5051` |
+| `STATSD_LISTENER_MIN_BUSY_WORKERS` / `--min-busy-workers` | Писать в БД только когда занятых воркеров не меньше порога; `0` — писать всё | `0` |
 | `STATSD_LISTENER_DISABLE_HTTP` / `--disable-http` | Отключить HTML/JSON API | `0` (ложь) |
 | `STATSD_LISTENER_LOG_LEVEL` / `--log-level` | Уровень логирования | `INFO` |
 

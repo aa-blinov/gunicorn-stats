@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import argparse
 import logging
 import os
@@ -10,10 +12,10 @@ import time
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from flask import Flask, jsonify, render_template_string, request
-from werkzeug.serving import make_server
+if TYPE_CHECKING:
+    from flask import Flask
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +71,11 @@ class StatsDListener:
         self._gauges = {}  # type: Dict[str, float]
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._sock.settimeout(1.0)
+        # Bind сразу в конструкторе, до импорта Flask в start_http_server:
+        # Gunicorn шлёт стартовые абсолюты через сотни миллисекунд после
+        # запуска, и пакет в ещё не поднятый сокет теряется навсегда.
+        logger.info("Binding UDP socket on %s:%s", *self.address)
+        self._sock.bind(self.address)
         self._latest_lock = threading.Lock()
         self._latest = {}  # type: Dict[str, MetricRecord]
         self._http_server = None
@@ -76,9 +83,8 @@ class StatsDListener:
         self._current_busy_workers: float = 0.0
 
     def start(self) -> None:
-        logger.info("Binding UDP socket on %s:%s", *self.address)
-        self._sock.bind(self.address)
         self._prepare_database()
+        self._load_gauges_from_db()
 
         self._writer_thread.start()
 
@@ -91,7 +97,8 @@ class StatsDListener:
                 except OSError:
                     break
 
-                for record in self._parse_payload(payload.decode("utf-8")):
+                # Битые байты в пакете не должны ронять слушатель: декодируем с заменой.
+                for record in self._parse_payload(payload.decode("utf-8", errors="replace")):
                     self._update_latest(record)
                     if self._should_persist(record):
                         self._queue.put(record)
@@ -109,7 +116,9 @@ class StatsDListener:
         except OSError:
             pass
         self._stop_http_server()
-        self._writer_thread.join()
+        # Поток писателя может быть не запущен, если bind() упал до start().
+        if self._writer_thread.is_alive():
+            self._writer_thread.join()
         logger.info("Listener stopped")
 
     def _prepare_database(self) -> None:
@@ -145,6 +154,26 @@ class StatsDListener:
             conn.commit()
         finally:
             conn.close()
+
+    def _load_gauges_from_db(self) -> None:
+        # Дельты gauge без начального значения ушли бы ниже нуля после рестарта,
+        # поэтому продолжаем аккумуляцию с последних значений из истории.
+        conn = sqlite3.connect(str(self.db_path))
+        try:
+            rows = conn.execute(
+                """
+                SELECT name, value FROM metrics
+                WHERE metric_type = 'g' AND value IS NOT NULL
+                ORDER BY id
+                """
+            ).fetchall()
+        finally:
+            conn.close()
+
+        for name, value in rows:
+            self._gauges[str(name)] = float(value)
+        if rows:
+            logger.info("Restored %s gauge value(s) from %s", len(self._gauges), self.db_path)
 
     def _writer_loop(self) -> None:
         conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
@@ -224,8 +253,13 @@ class StatsDListener:
         if self._http_server is not None:
             return
 
+        # Flask импортируется здесь, а не на верхнем уровне: сокет уже забинжен
+        # в конструкторе, и пакеты копятся в ядре, пока идёт импорт.
+        from werkzeug.serving import make_server
+
         app = create_app(self)
-        self._http_server = make_server(host, port, app)
+        # Несколько потоков: один медленный запрос не должен держать всю страницу.
+        self._http_server = make_server(host, port, app, threaded=True)
         self._http_thread = threading.Thread(target=self._http_server.serve_forever, daemon=True)
         self._http_thread.start()
         logger.info("HTTP endpoint доступен на http://%s:%s", host, port)
@@ -361,13 +395,15 @@ class StatsDListener:
 
 
 REALTIME_TEMPLATE = """<!DOCTYPE html>
-<html lang=\"ru\">
+<html lang=\"en\">
 <head>
   <meta charset=\"utf-8\" />
   <title>StatsD metrics</title>
   <meta http-equiv=\"refresh\" content=\"{{ refresh_interval }}\" />
   <style>
     :root { color-scheme: light dark; }
+    ::selection { background-color: #d0d0d0; color: #000; }
+    :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     body { font-family: system-ui, -apple-system, \"Segoe UI\", sans-serif; margin: 1.5rem; }
     h1 { margin-bottom: 0.2rem; }
     .controls { margin: 1rem 0; padding: 1rem; background-color: rgba(0, 0, 0, 0.05); border-radius: 0.5rem; }
@@ -375,10 +411,14 @@ REALTIME_TEMPLATE = """<!DOCTYPE html>
     .refresh-form { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
     .refresh-option { display: flex; align-items: center; gap: 0.25rem; }
     .refresh-option input { margin: 0; }
-    .refresh-option label { font-size: 0.9rem; margin: 0; }
-    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    .refresh-option label { font-size: 0.9rem; margin: 0; padding: 0.3rem 0.35rem; }
+    .refresh-form input[type="submit"] { margin-left: 1rem; padding: 0.25rem 0.75rem; }
+    .table-wrap { overflow-x: auto; margin-top: 1rem; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    table { width: 100%; border-collapse: collapse; }
     th, td { border: 1px solid #d0d0d0; padding: 0.4rem 0.6rem; text-align: left; font-size: 0.95rem; }
     tbody tr:nth-child(odd) { background-color: rgba(0, 0, 0, 0.05); }
+    td:nth-child(3) { font-variant-numeric: tabular-nums; }
     code { font-family: \"SFMono-Regular\", Consolas, monospace; font-size: 0.9rem; }
     @media (prefers-color-scheme: dark) {
       th, td { border-color: #555; }
@@ -391,21 +431,23 @@ REALTIME_TEMPLATE = """<!DOCTYPE html>
   <h1>StatsD live metrics</h1>
 
   <div class=\"controls\">
-    <h3>Частота обновления</h3>
+    <h3>Refresh interval</h3>
     <form method=\"get\" class=\"refresh-form\">
       {% for interval in [1, 2, 3, 5, 7, 10] %}
       <div class=\"refresh-option\">
         <input type=\"radio\" id=\"refresh{{ interval }}\" name=\"refresh\" value=\"{{ interval }}\"
                {% if interval == refresh_interval %}checked{% endif %}>
-        <label for=\"refresh{{ interval }}\">{{ interval }}с</label>
+        <label for=\"refresh{{ interval }}\">{{ interval }}s</label>
       </div>
       {% endfor %}
-      <input type=\"submit\" value=\"Применить\" style=\"margin-left: 1rem; padding: 0.25rem 0.75rem;\">
+      <input type=\"submit\" value=\"Apply\">
     </form>
   </div>
 
-  <p>Обновлено: {{ generated_at }} (каждые {{ refresh_interval }}с)</p>
+  <p>Updated: {{ generated_at }} (every {{ refresh_interval }}s)</p>
+  <div class="table-wrap" tabindex="0">
   <table>
+    <caption class="visually-hidden">StatsD metrics</caption>
     <thead>
       <tr>
         <th>Metric</th>
@@ -426,17 +468,20 @@ REALTIME_TEMPLATE = """<!DOCTYPE html>
             </tr>
         {% else %}
             <tr>
-                <td colspan="5">Нет данных — ждём пакеты StatsD.</td>
+                <td colspan="5">No data yet — waiting for StatsD packets.</td>
             </tr>
         {% endfor %}
     </tbody>
   </table>
+  </div>
 </body>
 </html>
 """
 
 
 def create_app(listener: "StatsDListener") -> Flask:
+    from flask import Flask, jsonify, render_template_string, request
+
     app = Flask(__name__)
 
     @app.route("/")
@@ -456,6 +501,11 @@ def create_app(listener: "StatsDListener") -> Flask:
             generated_at=datetime.now(timezone.utc).isoformat(),
             refresh_interval=refresh_int,
         )
+
+    @app.route("/favicon.ico")
+    def favicon() -> Any:
+        # Иконки у страницы нет by design; пустой 204 вместо 404 в консоли.
+        return "", 204
 
     @app.route("/api/latest")
     def api_latest() -> Any:
@@ -540,7 +590,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         description="StatsD listener with SQLite storage and live web UI",
         parents=[env_parser],
     )
-    parser.add_argument("--host", default=_env_str("UDP_HOST", "0.0.0.0"), help="Адрес для прослушивания UDP")
+    # По умолчанию только localhost: сокет без аутентификации не стоит выставлять в сеть без явного решения.
+    parser.add_argument("--host", default=_env_str("UDP_HOST", "127.0.0.1"), help="Адрес для прослушивания UDP")
     parser.add_argument(
         "--port",
         type=int,

@@ -1,0 +1,7 @@
+include README.md LICENSE requirements.txt
+graft app
+graft monitoring
+graft statsd-listener
+graft scripts
+graft tests
+global-exclude *.py[cod]

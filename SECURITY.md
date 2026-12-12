@@ -4,7 +4,11 @@
 
 | Version | Supported |
 | --- | --- |
-| 0.1.x | Yes |
+| Unreleased (master) | Yes |
+| Released tags (`v*`) | The latest one |
+
+There are no tagged releases yet; fixes land on `master` and are supported
+from there.
 
 ## Reporting a vulnerability
 

@@ -33,12 +33,19 @@ jobs:
           echo "Building $VERSION"
 
       - name: Build
-        # Replace with the real build. The rule is that the artefact that
-        # ships is produced by the same command the README documents.
-        run: echo "Replace with the build command for this stack."
+        id: build
+        # The artefact is a source tarball of the tagged tree: this project
+        # ships scripts, not a wheel, and the README's quick start runs it
+        # from a checkout.
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          test -n "$VERSION" || VERSION="dev"
+          git archive --format=tar.gz --prefix="gunicorn-stats-$VERSION/" \
+            --output="gunicorn-stats-$VERSION.tar.gz" HEAD
+          echo "artifact=gunicorn-stats-$VERSION.tar.gz" >> "$GITHUB_OUTPUT"
 
       - name: Publish
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
-          body_path: CHANGELOG.md
+          files: ${{ steps.build.outputs.artifact }}

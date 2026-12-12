@@ -1,13 +1,6 @@
 name: ci
 
-# Install, test, build. Replace the commands with the stack's own; keep the
-# structure. The house-style check is a separate workflow, so that a failure
-# of the standard is visibly different from a failure of the code.
-
 on:
-  # Every branch, because the default branch of a repository in this
-  # collection is not always main: most are on master, and one is on prod.
-  # A filter on main would mean the check never ran.
   push:
   pull_request:
   workflow_dispatch:
@@ -21,25 +14,30 @@ concurrency:
 
 jobs:
   check:
-    name: Check and test
+    name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every minor release from the floor to the latest: 3.10 is the
+        # floor the pinned dependencies declare (gunicorn 27 and requests
+        # 2.34 require >= 3.10), and pyproject.toml says the same.
+        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14']
     steps:
       - uses: actions/checkout@v7
 
-      # Replace this block with the stack's toolchain.
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.python-version }}
+          cache: pip
 
       - name: Install
         run: |
           python3 -m pip install --upgrade pip
-          # pip install -e '.[dev]'
+          python3 -m pip install -r requirements.txt
+
+      - name: Compile
+        run: python3 -m compileall -q app monitoring statsd-listener gunicorn_conf.py wsgi.py tests
 
       - name: Test
-        # run: python3 -m pytest -q
-        run: echo "Replace with the test command for this stack."
-
-      - name: Build
-        # run: python3 -m build
-        run: echo "Replace with the build command for this stack."
+        run: python3 -m unittest discover -s tests -v

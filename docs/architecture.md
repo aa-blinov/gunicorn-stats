@@ -17,8 +17,8 @@ involved: no broker, no database server, no container.
 | `gunicorn_conf.py` | The Gunicorn settings and the six hooks. The only file in the repository that knows a metric name. |
 | `statsd-listener/listener.py` | The UDP receiver, the packet parser, the SQLite writer thread, the web page and the command line. |
 | `monitoring/load_generator.py` | The load: a thread pool that picks one of six URLs at random per request. |
-| `scripts/run_gunicorn_unix.sh` | Creates `.venv`, installs `requirements.txt` and execs Gunicorn. |
-| `setup-python36.sh` | Builds a Python 3.6 environment with `uv`. The code does not run on 3.6. |
+| `scripts/run_gunicorn_unix.sh` | Creates `.venv`, installs `requirements.txt` only when it changed, and execs Gunicorn. |
+| `tests/` | The `unittest` suite for the routes, the parser, the hooks and the load generator. |
 | `statsd-listener/services/` | Two systemd units and the instructions for installing them. |
 
 ## The data flow
@@ -52,7 +52,8 @@ Inside the listener there are three threads:
 - The writer thread takes the records from a queue and inserts them in
   batches of 50 rows or every 2 seconds, whichever comes first.
 - The HTTP thread serves the page and the JSON endpoint from Werkzeug's
-  `make_server`, one process and one thread.
+  `make_server` with `threaded=True`, so one slow request does not hold
+  the page for everyone else.
 
 ## Decisions worth knowing about
 
@@ -63,8 +64,9 @@ once. Every worker inherits the socket through the fork and sends its own
 datagrams from its own PID. The client is never rebuilt per worker, and the
 metric names that carry a PID are built from `worker.pid` at send time.
 
-The cost is that a socket shared across a fork is shared state, and a
-worker that dies with a request in flight leaves the busy count high.
+The cost is that a socket shared across a fork is shared state. A worker
+that exits through the hook returns its busy or idle delta from
+`worker_exit`; only a worker killed outright leaves the count high.
 
 ### The busy count is a delta
 
@@ -73,9 +75,10 @@ as `-1|g` when its last thread finishes. The listener accumulates the
 deltas into the running value of the gauge, which is what lets four workers
 add up into one number over UDP.
 
-The cost is that the accumulator lives in the listener's memory. Restart the
-listener and the deltas continue from zero until the next master sends an
-absolute value, which it does once, at startup.
+The cost is that the accumulator lives in the listener's memory. At startup
+the listener seeds it from the last gauge rows in SQLite, so a restart
+continues the deltas where the persisted history left them instead of from
+zero; with the busy-threshold filter on, that history lags the live traffic.
 
 ### The page reads memory, never the database
 

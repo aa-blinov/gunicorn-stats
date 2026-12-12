@@ -22,8 +22,24 @@ fi
 
 # shellcheck disable=SC1090
 source "$VENV_PATH/bin/activate"
-python -m pip install --upgrade pip >/dev/null
-python -m pip install -r requirements.txt
+
+# Ставим зависимости только если requirements.txt изменился: штамп с хэшем
+# лежит в .venv, поэтому обычный повторный старт не ходит в сеть.
+REQ_HASH=""
+if command -v sha256sum >/dev/null 2>&1; then
+  REQ_HASH="$(sha256sum requirements.txt | awk '{print $1}')"
+elif command -v shasum >/dev/null 2>&1; then
+  REQ_HASH="$(shasum -a 256 requirements.txt | awk '{print $1}')"
+fi
+STAMP="$VENV_PATH/.requirements.sha256"
+if [[ -n "$REQ_HASH" && -f "$STAMP" && "$(cat "$STAMP")" == "$REQ_HASH" ]]; then
+  echo "[i] Зависимости уже установлены, пропускаем pip install"
+else
+  python -m pip install -r requirements.txt
+  if [[ -n "$REQ_HASH" ]]; then
+    printf '%s' "$REQ_HASH" > "$STAMP"
+  fi
+fi
 
 if [[ -z "${STATSD_ENDPOINT-}" ]]; then
   DEFAULT_STATSD_ENDPOINT="${DEFAULT_STATSD_ENDPOINT:-127.0.0.1:9125}"

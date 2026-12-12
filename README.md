@@ -12,8 +12,12 @@ the browser and as rows in SQLite.
 
 ## Quick start
 
-Python 3.8 or newer, on macOS or Linux. Gunicorn supports Unix platforms only;
-on bare Windows the import of `fcntl` fails.
+Python 3.10 or newer, on macOS or Linux: every minor release from 3.10
+through 3.14 is tested. The floor is set by the pinned gunicorn and
+requests, which both require 3.10, and `pyproject.toml` declares the same
+`requires-python = ">=3.10"`, so `pip install .` refuses an older
+interpreter instead of failing later. Gunicorn supports Unix
+platforms only; on bare Windows the import of `fcntl` fails.
 
 ```bash
 python3 -m venv .venv
@@ -34,8 +38,9 @@ The table is at `http://127.0.0.1:5051`, the same numbers as JSON at
 `http://127.0.0.1:8000/health`.
 
 `./scripts/run_gunicorn_unix.sh` replaces terminal 2. It creates `.venv` if it
-is missing, installs `requirements.txt`, and starts Gunicorn with the same
-config. The listener still has to run in its own terminal.
+is missing, installs `requirements.txt` only when that file has changed since
+the last run, and starts Gunicorn with the same config. The listener still has
+to run in its own terminal.
 
 ## What it does
 
@@ -61,7 +66,9 @@ config. The listener still has to run in its own terminal.
   threshold. The live page is not affected by the filter.
 - **Generate the load.** `monitoring/load_generator.py` sends concurrent
   requests to the three `/work/...` routes, 6 threads and 30 requests each by
-  default.
+  default, reports how many succeeded and failed, and gives each request a
+  30 second timeout by default (`--timeout` to change it, since the queue an
+  8-thread run builds against 4 workers outlives a shorter one).
 - **Deploy as two systemd units.** `statsd-listener/services/` holds a unit
   for the listener and a unit for an application that publishes to it.
 
@@ -76,9 +83,11 @@ load_generator.py --requests--> Flask app --> Gunicorn hooks --StatsD over UDP--
 
 `gunicorn_conf.py` holds the Gunicorn settings and the hooks. `on_starting`
 builds the StatsD client and publishes the configuration, `when_ready`
-publishes the starting state, `post_fork` registers each worker and zeroes
-its counters, `pre_request` and `post_request` do the accounting, and
-`worker_exit` zeroes the gauges of a worker that leaves and counts the exit.
+publishes `workers.busy: 0` and the totals, `post_fork` registers each
+worker, repeats the static totals, seeds `workers.idle` with a `+1` delta
+and zeroes its counters, `pre_request` and `post_request` do the accounting, and
+`worker_exit` returns the leaving worker's share of the busy or idle delta,
+zeroes its per-worker gauges and counts the exit.
 
 The client is built in the master before the fork, so every worker inherits
 the socket and sends its own datagrams. `statsd.StatsClient` puts one metric
@@ -106,12 +115,15 @@ prefix, `gunicorn_demo` by default:
 The busy count is a delta: `workers.busy:+1|g` when a worker becomes busy and
 `workers.busy:-1|g` when it goes idle. The listener keeps the running value
 of every gauge it has seen, so the number on the page grows and shrinks with
-the deltas that arrive.
+the deltas that arrive. On startup it resumes those values from the last
+gauge rows in SQLite, so a restarted listener does not continue the deltas
+from zero while Gunicorn is still running.
 
 The listener runs three threads. The main one reads the UDP socket and parses
 the packets; a second one writes the rows to SQLite in batches of 50 or every
-2 seconds, whichever comes first; the third serves the web page. The page
-reads the in-memory snapshot, so it never waits for the database.
+2 seconds, whichever comes first; the third serves the web page and is
+threaded, so one slow request does not hold the page for everyone else. The
+page reads the in-memory snapshot, so it never waits for the database.
 
 The SQLite table is `metrics(id, name, metric_type, value, value_text,
 raw_value, sample_rate, tags, recorded_at)`, with an index on `(name,
@@ -123,7 +135,9 @@ not know, keeps the original string in `value_text` and leaves `value` empty.
 The application has four routes, all of them answering with JSON:
 `/health` reports the hostname, the worker PID, the thread name and the
 time; `/work/io` sleeps for a delay with a jitter; `/work/cpu` runs an XOR
-loop over a number of cycles; `/work/mixed` sleeps and then sums.
+loop over a number of cycles; `/work/mixed` sleeps and then sums. The
+`/work/...` parameters are validated: a non-numeric or negative value
+answers `400` with a JSON error instead of failing the request.
 
 ## Configuration
 
@@ -145,7 +159,7 @@ then the default. The `.env` file is read from `statsd-listener/.env`, and
 
 | Variable and flag | Default | What it does |
 | --- | --- | --- |
-| `STATSD_LISTENER_UDP_HOST`, `--host` | `0.0.0.0` | The address the UDP socket binds to. |
+| `STATSD_LISTENER_UDP_HOST`, `--host` | `127.0.0.1` | The address the UDP socket binds to. The unauthenticated socket stays on localhost unless you set this explicitly. |
 | `STATSD_LISTENER_UDP_PORT`, `--port` | `9125` | The UDP port. |
 | `STATSD_LISTENER_DB_PATH`, `--db-path` | `./metrics.sqlite3` | The SQLite file. |
 | `STATSD_LISTENER_BATCH_SIZE`, `--batch-size` | `50` | The rows per insert. |
@@ -168,9 +182,18 @@ python3 -m venv .venv                          # the environment
 .venv/bin/python monitoring/load_generator.py   # generate load
 ```
 
-There is no build step and no test suite. The check is the demo itself: start
-the listener, start Gunicorn, send one request, and read the numbers from
-`/api/latest`.
+There is no build step. The test suite is standard-library `unittest`, so it
+needs nothing beyond `requirements.txt`:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+CI runs the same command on every minor release from Python 3.10 through
+3.14, and a test keeps the CI matrix, `pyproject.toml` and
+`requirements.txt` in step with each other. The end-to-end check
+is still the demo itself: start the listener, start Gunicorn, send one
+request, and read the numbers from `/api/latest`.
 
 | Path | What it holds |
 | --- | --- |
@@ -178,11 +201,12 @@ the listener, start Gunicorn, send one request, and read the numbers from
 | `wsgi.py` | The entry point Gunicorn loads: `wsgi:application`. |
 | `gunicorn_conf.py` | The Gunicorn settings and the hooks that count. |
 | `statsd-listener/listener.py` | The UDP receiver, the SQLite writer and the web page. |
-| `statsd-listener/requirements.txt` | The pins for the listener: Flask, statsd, requests. |
+| `statsd-listener/requirements.txt` | The pin for the listener: Flask (Werkzeug comes with it). |
 | `statsd-listener/services/` | The systemd units and their instructions. |
 | `monitoring/load_generator.py` | The load generator. |
 | `scripts/run_gunicorn_unix.sh` | The wrapper that creates `.venv` and starts Gunicorn. |
-| `setup-python36.sh` | The `uv` setup for a Python 3.6 environment. |
+| `tests/` | The unittest suite: routes, packet parsing, hooks, load generator. |
+| `pyproject.toml` | Project metadata: `requires-python = ">=3.10"` and the same dependency pins as `requirements.txt`. |
 | `requirements.txt` | The pinned Flask, Gunicorn, statsd and requests. |
 
 ## License

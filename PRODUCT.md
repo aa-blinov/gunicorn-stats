@@ -65,9 +65,10 @@ but Python.
 
 The third difference is in the shape of the counter. `workers.busy` is a
 delta that the receiver accumulates, which is what lets four workers add up
-into one number over UDP. The price is that the accumulator lives in the
-receiver's memory and that a worker lost with a request in flight leaves the
-count high.
+into one number over UDP. The accumulator is seeded from the last gauge rows
+in SQLite when the receiver starts, and `worker_exit` returns the leaving
+worker's share of the delta, so neither a restart nor a death mid-request
+leaves the count stranded.
 
 ## Operating Context
 
@@ -107,15 +108,15 @@ Confirmed by the code:
 
 Deliberately not true, and worth knowing before a change:
 
-- There is no test suite, no continuous integration and no release process.
-- The UDP socket and the web page have no authentication.
-- The web server is single-threaded.
-- The receiver keeps the running value of every gauge in memory, and a
-  restart loses it.
-- Python 3.6 is claimed in `setup-python36.sh` and in the README that shipped
-  with the repository, and the code does not run there.
-- The units hold the paths and the account of one deployment, and the
-  `Documentation=` URL in the listener's unit is a placeholder.
+- There is no release process beyond the tag-triggered workflow that
+  attaches a source tarball; the versions are the git tags.
+- The UDP socket and the web page have no authentication. Both bind
+  `127.0.0.1` by default and open to the network only when configured to.
+- The receiver keeps the running value of every gauge in memory and seeds
+  it at startup from the last gauge rows in SQLite, so the resume is only
+  as fresh as the last persisted row.
+- The units hold the paths and the account of one deployment; adjust them
+  to your server.
 
 ## Brand Commitments
 
@@ -127,8 +128,9 @@ and no interpretation. The listener logs the address it bound, the database
 path, the batch size and the thresholds at startup, so that the reader knows
 what the process is doing without attaching a debugger to it.
 
-**The documents are English.** The code comments, the commit messages and the
-labels on the page are Russian and stay that way.
+**The documents and the page are English.** The code comments and the
+commit messages remain Russian. (The page labels were Russian until
+2026-12-12, when the owner switched the page to English.)
 
 ## Evidence on Hand
 
@@ -178,9 +180,10 @@ repository.
   choice stays in the URL, so a page can be bookmarked at a given interval.
 - **The table has one order.** The rows are sorted by metric name, and
   the page has no sorting, no filtering and no pagination.
-- **The page is in Russian.** The labels, the button and the empty state are
-  Russian, and there is no language switch. The documents are English.
+- **The page is in English.** The labels, the button and the empty state
+  are English (they were Russian until 2026-12-12), and there is no
+  language switch. The documents are English too.
 - **No accessibility standard has been set for this project.** There is no
-  contrast test, no keyboard test and no screen reader test behind the page,
-  the table has no caption, and the single-threaded web server means one
-  slow client can hold the page for everyone else.
+  contrast test, no keyboard test and no screen reader test behind the page.
+  The table caption is visually hidden and present for screen readers, and
+  keyboard focus is visible via `:focus-visible`.

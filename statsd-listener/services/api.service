@@ -1,0 +1,23 @@
+[Unit]
+Description=Gunicorn demo app from this repository, publishing StatsD metrics
+Documentation=https://github.com/aa-blinov/gunicorn-stats
+After=network.target
+Requires=statsd-listener.service
+After=statsd-listener.service
+
+[Service]
+User=apiuser
+Group=apiuser
+WorkingDirectory=/home/apiuser/gunicorn-stats
+
+Environment="PYTHONPATH=/home/apiuser/gunicorn-stats"
+Environment="PYTHONUNBUFFERED=1"
+Environment="STATSD_ENDPOINT=127.0.0.1:9125"
+
+ExecStart=/home/apiuser/gunicorn-stats/.venv/bin/gunicorn --config gunicorn_conf.py wsgi:application
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

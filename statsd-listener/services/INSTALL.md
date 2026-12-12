@@ -22,24 +22,28 @@ sudo cp -r /path/to/gunicorn-stats /home/apiuser/
 sudo chown -R apiuser:apiuser /home/apiuser/gunicorn-stats
 ```
 
-4. Скопируйте файл конфигурации Gunicorn:
+4. Создайте виртуальное окружение и установите зависимости (Python 3.10+):
 ```bash
-sudo cp /home/apiuser/gunicorn-stats/gunicorn_conf.py /home/apiuser/api-app-py36/
-sudo chown apiuser:apiuser /home/apiuser/api-app-py36/gunicorn_conf.py
+cd /home/apiuser/gunicorn-stats
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r statsd-listener/requirements.txt
 ```
+
+Файлы служб содержат пути `/home/apiuser/gunicorn-stats` и пользователя `apiuser` как пример одного развертывания. Если ваш сервер устроен иначе, поправьте `WorkingDirectory`, `ExecStart` и `User=` в обеих службах перед установкой.
 
 ## Установка служб
 
 1. Скопируйте файлы служб:
 ```bash
 sudo cp /home/apiuser/gunicorn-stats/statsd-listener/services/statsd-listener.service /etc/systemd/system/
-sudo cp /home/apiuser/gunicorn-stats/statsd-listener/services/api-py36-with-statsd.service /etc/systemd/system/
+sudo cp /home/apiuser/gunicorn-stats/statsd-listener/services/api.service /etc/systemd/system/
 ```
 
 2. Установите правильные права:
 ```bash
 sudo chmod 644 /etc/systemd/system/statsd-listener.service
-sudo chmod 644 /etc/systemd/system/api-py36-with-statsd.service
+sudo chmod 644 /etc/systemd/system/api.service
 ```
 
 3. Перезагрузите конфигурацию systemd:
@@ -53,17 +57,17 @@ sudo systemctl daemon-reload
 ```bash
 # Включить автозапуск
 sudo systemctl enable statsd-listener.service
-sudo systemctl enable api-py36-with-statsd.service
+sudo systemctl enable api.service
 
 # Запустить службы
 sudo systemctl start statsd-listener.service
-sudo systemctl start api-py36-with-statsd.service
+sudo systemctl start api.service
 ```
 
 ### Проверка статуса:
 ```bash
 sudo systemctl status statsd-listener.service
-sudo systemctl status api-py36-with-statsd.service
+sudo systemctl status api.service
 ```
 
 ### Просмотр логов:
@@ -72,20 +76,19 @@ sudo systemctl status api-py36-with-statsd.service
 sudo journalctl -u statsd-listener.service -f
 sudo tail -f /var/log/api/statsd-listener.log
 
-# Логи API приложения
-sudo journalctl -u api-py36-with-statsd.service -f
-sudo tail -f /var/log/api/apiapp-py36-error.log
+# Логи приложения
+sudo journalctl -u api.service -f
 ```
 
 ### Перезапуск служб:
 ```bash
 sudo systemctl restart statsd-listener.service
-sudo systemctl restart api-py36-with-statsd.service
+sudo systemctl restart api.service
 ```
 
 ### Остановка служб:
 ```bash
-sudo systemctl stop api-py36-with-statsd.service
+sudo systemctl stop api.service
 sudo systemctl stop statsd-listener.service
 ```
 
@@ -93,13 +96,13 @@ sudo systemctl stop statsd-listener.service
 
 1. Остановите старую службу:
 ```bash
-sudo systemctl stop api-py36.service
-sudo systemctl disable api-py36.service
+sudo systemctl stop api.service
+sudo systemctl disable api.service
 ```
 
 2. Сохраните бэкап старой конфигурации:
 ```bash
-sudo cp /etc/systemd/system/api-py36.service /etc/systemd/system/api-py36.service.backup
+sudo cp /etc/systemd/system/api.service /etc/systemd/system/api.service.backup
 ```
 
 3. Установите новые службы (см. инструкции выше)
@@ -129,11 +132,13 @@ Environment="STATSD_LISTENER_HTTP_PORT=8080"
 Environment="STATSD_LISTENER_LOG_LEVEL=DEBUG"
 ```
 
+Порог `STATSD_LISTENER_MIN_BUSY_WORKERS` по умолчанию равен `0` (в базу пишется всё). Поднимите его под число воркеров вашего приложения, чтобы записывались только периоды насыщения.
+
 ## Мониторинг и отладка
 
 ### Проверка работы UDP порта:
 ```bash
-sudo netstat -ulnp | grep 9125
+ss -lunp | grep 9125
 ```
 
 ### Проверка работы HTTP порта:

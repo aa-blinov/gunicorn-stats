@@ -112,7 +112,7 @@ The hierarchy, with the values the stylesheet has:
   size or weight, so the browser's default heading applies: 32px, bold.
   The only rule is `margin-bottom: 0.2rem`, which pulls it close to the
   control panel below it.
-- **Control panel heading.** The `h3` "Частота обновления", at `1rem`
+- **Control panel heading.** The `h3` "Refresh interval", at `1rem`
   (16px), with `margin: 0 0 0.5rem 0`.
 - **Table text.** Every `th` and `td` is at `0.95rem` (15.2px), left
   aligned, with `0.4rem 0.6rem` of padding.
@@ -142,8 +142,11 @@ One column, no container, no grid.
   `margin-top: 1rem`. It takes the whole width of the viewport, which
   means the metric name column stretches on a wide screen.
 - Nothing reflows. There is no breakpoint and no media query except the
-  colour scheme, so on a narrow screen the table keeps its five columns
-  and the page scrolls sideways.
+  colour scheme, so on a narrow screen the table keeps its five columns.
+  The table sits in a `.table-wrap` container that scrolls horizontally,
+  so the page itself does not scroll sideways. The table also carries a
+  visually hidden `<caption>` for screen readers, and `/favicon.ico`
+  answers an empty `204` so the console stays clean without an icon.
 
 The density is set by two values: `0.4rem 0.6rem` of cell padding and
 `0.95rem` of cell text. A metric table with twenty names has to stay
@@ -166,8 +169,10 @@ cells themselves. Nothing floats above anything.
   inputs keep the browser's own shapes.
 - **Borders.** One border exists: `1px solid` on `th` and `td`. It changes
   colour under the dark scheme and nothing else about it changes.
-- **Clipping.** There is no `overflow`, no border radius on the table and
-  no image to clip.
+- **Clipping.** The only overflow is horizontal, inside `.table-wrap`,
+  which is keyboard-focusable (`tabindex="0"`) so the columns stay
+  reachable on narrow viewports. No border radius on the table and no
+  image to clip.
 - **Recurring form.** The panel is the only rounded rectangle, and it
   appears once.
 
@@ -184,8 +189,8 @@ cells themselves. Nothing floats above anything.
 ### The refresh option
 
 - **Shape:** a flex pair, the radio button and its label, `gap: 0.25rem`.
-- **Label:** `0.9rem`, in Russian, and the unit is written into the label
-  itself: `1с`, `2с`, `3с`, `5с`, `7с`, `10с`.
+- **Label:** `0.9rem`, in English, and the unit is written into the label
+  itself: `1s`, `2s`, `3s`, `5s`, `7s`, `10s`.
 - **States:** the checked radio is the browser's, and the interval is one of
   1, 2, 3, 5, 7 and 10 seconds. A request for any other value falls back
   to 5.
@@ -193,11 +198,11 @@ cells themselves. Nothing floats above anything.
 ### The submit button
 
 - **Style:** the browser's own button, with `margin-left: 1rem` and
-  `padding: 0.25rem 0.75rem` set inline on the element. It is the only
-  element on the page with a style attribute, and its label is
-  "Применить".
-- **Hover / Focus:** whatever the browser does. The stylesheet does not
-  touch it.
+  `padding: 0.25rem 0.75rem` from a stylesheet rule. Its label is
+  "Apply".
+- **Hover / Focus:** hover is the browser's. Focus is a `2px solid
+  currentColor` outline with offset via `:focus-visible`, in both
+  colour schemes.
 
 ### The metric table
 
@@ -212,8 +217,8 @@ cells themselves. Nothing floats above anything.
 
 ### The empty state
 
-- **Shape:** one row with `colspan="5"`, carrying the Russian text "Нет
-  данных, ждём пакеты StatsD."
+- **Shape:** one row with `colspan="5"`, carrying the text "No data yet —
+  waiting for StatsD packets."
 - **Colour assignment:** none. It is an ordinary row.
 
 ## Do's and Don'ts
@@ -235,9 +240,10 @@ cells themselves. Nothing floats above anything.
 
 - **Don't** add a brand colour, a web font or a chart. The readout is the
   product, and the demo has to look the same on every machine.
-- **Don't** translate the labels on the page. The documents are English and
-  the page is Russian, on purpose, and that is a rule rather than an
-  oversight.
+- **Don't** add a second language to the page. The documents and the page
+  are both English, and keeping one language is a rule rather than an
+  oversight. (The labels were Russian until 2026-12-12, when the owner
+  switched the page to English.)
 - **Don't** add a column to the table without a metric that needs it. Five
   columns fit a laptop screen without scrolling sideways.
 - **Don't** rely on the stylesheet for the light scheme alone. Every rule

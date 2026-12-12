@@ -26,14 +26,14 @@ Thanks for looking at gunicorn-stats.
 ## Running the checks
 
 ```bash
-echo 'replace with the test command'
+pip install -r requirements.txt
+python3 -m unittest discover -s tests -v
 ```
 
-The house-style check runs in CI on every pull request. To run it locally:
-
-```bash
-python3 scripts/housecheck.py --strict .
-```
+CI runs the same suite on every minor release from Python 3.10 through
+3.14. The house-style check
+also runs in CI on every pull request; it is not vendored into this
+repository, so there is no local equivalent to run.
 
 ## Commit messages
 
